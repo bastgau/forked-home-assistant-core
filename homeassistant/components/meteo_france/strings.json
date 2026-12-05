@@ -1,10 +1,10 @@
 {
   "config": {
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_location%]",
-      "unknown": "[%key:common::config_flow::error::unknown%]"
+      "already_configured": "[%key:common::config_flow::abort::already_configured_location%]"
     },
     "error": {
+      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
       "empty": "No result in city search: please check the city field",
       "entity_disabled": "The selected entity is disabled. Please enable it first.",
       "entity_no_coordinates": "The selected entity does not have location coordinates.",
@@ -15,13 +15,19 @@
         "data": {
           "city": "[%key:component::meteo_france::config::step::city::data::city%]"
         },
-        "description": "Choose your city from the list"
+        "data_description": {
+          "city": "The city you want weather forecasts for."
+        },
+        "description": "Several cities match your search."
       },
       "city": {
         "data": {
           "city": "City"
         },
-        "description": "Enter the postal code (only for France, recommended) or city name"
+        "data_description": {
+          "city": "Postal code or city name. Postal codes are only supported in France."
+        },
+        "description": "Search for the city you want weather forecasts for."
       },
       "entity": {
         "data": {
@@ -42,6 +48,49 @@
       }
     }
   },
+  "entity": {
+    "sensor": {
+      "cloud_cover": {
+        "name": "Cloud cover"
+      },
+      "current_weather": {
+        "name": "Current weather"
+      },
+      "frost_probability": {
+        "name": "Frost probability"
+      },
+      "next_rain": {
+        "name": "Next rain"
+      },
+      "rain_probability": {
+        "name": "Rain probability"
+      },
+      "snow_probability": {
+        "name": "Snow probability"
+      },
+      "today_precipitation": {
+        "name": "Today's precipitation"
+      },
+      "today_weather": {
+        "name": "Today's weather"
+      },
+      "uv_index": {
+        "name": "UV index"
+      },
+      "weather_alert": {
+        "name": "Weather alert",
+        "state": {
+          "green": "Green",
+          "orange": "Orange",
+          "red": "Red",
+          "yellow": "Yellow"
+        }
+      },
+      "wind_gust": {
+        "name": "Wind gust"
+      }
+    }
+  },
   "exceptions": {
     "entity_disabled": {
       "message": "The location entity is disabled. Please enable it or remove this integration entry and set it up again."
@@ -51,6 +100,9 @@
     },
     "entity_unavailable": {
       "message": "The location entity {entity_id} is not available or does not have location coordinates. Setup will be retried."
+    },
+    "update_failed": {
+      "message": "An error occurred while fetching data from Météo-France."
     }
   }
 }

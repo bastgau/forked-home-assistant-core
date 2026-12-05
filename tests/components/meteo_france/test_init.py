@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, call, patch
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+from requests import RequestException
 
 from homeassistant.components.meteo_france.const import (
     CONF_CITY,
@@ -84,8 +85,7 @@ async def test_unload_releases_the_department(
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     await hass.async_block_till_done()
 
-    # The last entry is gone, so the shared registry is cleaned up entirely.
-    assert METEO_FRANCE_DATA not in hass.data
+    assert not hass.data[METEO_FRANCE_DATA]
 
     second_entry = _second_city(hass)
     await hass.config_entries.async_setup(second_entry.entry_id)
@@ -385,3 +385,81 @@ async def test_alert_shared_with_fixed_entry(
     # Unloading the tracking entry must keep the fixed entry's department lock
     await hass.config_entries.async_unload(tracking_entry.entry_id)
     assert "74" in hass.data[METEO_FRANCE_DATA]
+
+
+async def test_unload_the_city_with_alerts_first(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+) -> None:
+    """Test a city without alerts unloads after the city with alerts."""
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    second_entry = _second_city(hass)
+    await hass.config_entries.async_setup(second_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    assert await hass.config_entries.async_unload(second_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert second_entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_unload_closes_the_session(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    patch_requests: MagicMock,
+) -> None:
+    """Test unloading closes the HTTP session of the client."""
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    patch_requests.session.close.assert_called_once()
+
+
+async def test_setup_retry_when_forecast_fails(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    patch_requests: MagicMock,
+) -> None:
+    """Test setup is retried when the forecast cannot be fetched."""
+    patch_requests.get_forecast.side_effect = RequestException
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_setup_without_rain_forecast(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    patch_requests: MagicMock,
+) -> None:
+    """Test setup succeeds without the rain coordinator when rain is unavailable."""
+    patch_requests.get_rain.side_effect = RequestException
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert config_entry.runtime_data.rain_coordinator is None
+
+
+async def test_setup_without_weather_alerts(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    patch_requests: MagicMock,
+) -> None:
+    """Test setup succeeds without the alert coordinator when alerts are unavailable."""
+    patch_requests.get_warning_current_phenomenons.side_effect = RequestException
+
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert config_entry.runtime_data.alert_coordinator is None

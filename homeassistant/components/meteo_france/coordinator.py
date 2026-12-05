@@ -7,6 +7,7 @@ from typing import override
 
 from meteofrance_api.client import MeteoFranceClient
 from meteofrance_api.model import CurrentPhenomenons, Forecast, Rain
+from requests import RequestException
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, EntityStateAttribute
@@ -18,7 +19,7 @@ from homeassistant.helpers.event import (
     async_track_state_change_event,
 )
 from homeassistant.helpers.location import has_location
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util, location as location_util
 
 from .const import CONF_LOCATION_ENTITY, DOMAIN
@@ -175,9 +176,14 @@ class MeteoFranceForecastUpdateCoordinator(DataUpdateCoordinator[Forecast]):
         """Get data from Meteo-France forecast."""
         if self._location_entity_id is not None:
             self._async_reload_if_moved(LOCATION_DRIFT_THRESHOLD)
-        return await self.hass.async_add_executor_job(
-            self._client.get_forecast, self._latitude, self._longitude
-        )
+        try:
+            return await self.hass.async_add_executor_job(
+                self._client.get_forecast, self._latitude, self._longitude
+            )
+        except RequestException as err:
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="update_failed"
+            ) from err
 
 
 class MeteoFranceRainUpdateCoordinator(DataUpdateCoordinator[Rain]):
@@ -208,9 +214,14 @@ class MeteoFranceRainUpdateCoordinator(DataUpdateCoordinator[Rain]):
     @override
     async def _async_update_data(self) -> Rain:
         """Get data from Meteo-France rain."""
-        return await self.hass.async_add_executor_job(
-            self._client.get_rain, self._latitude, self._longitude
-        )
+        try:
+            return await self.hass.async_add_executor_job(
+                self._client.get_rain, self._latitude, self._longitude
+            )
+        except RequestException as err:
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="update_failed"
+            ) from err
 
 
 class MeteoFranceAlertUpdateCoordinator(DataUpdateCoordinator[CurrentPhenomenons]):
@@ -239,6 +250,11 @@ class MeteoFranceAlertUpdateCoordinator(DataUpdateCoordinator[CurrentPhenomenons
     @override
     async def _async_update_data(self) -> CurrentPhenomenons:
         """Get data from Meteo-France alert."""
-        return await self.hass.async_add_executor_job(
-            self._client.get_warning_current_phenomenons, self._department, 0, True
-        )
+        try:
+            return await self.hass.async_add_executor_job(
+                self._client.get_warning_current_phenomenons, self._department, 0, True
+            )
+        except RequestException as err:
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="update_failed"
+            ) from err
